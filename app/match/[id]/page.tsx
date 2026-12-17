@@ -8,8 +8,8 @@ export default function Page() {
       fallback={
         <>
           <TopBar titulo="Sala" />
-          <main className="pagina">
-            <p className="suave">Carregando a sala…</p>
+          <main className="conteudo">
+            <p className="legenda">Carregando a sala…</p>
           </main>
         </>
       }

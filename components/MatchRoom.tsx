@@ -231,8 +231,8 @@ export default function MatchRoom() {
     return (
       <>
         <TopBar titulo="Sala" />
-        <main className="pagina estreita">
-          <section className="pilha">
+        <main className="conteudo estreito" style={{ paddingTop: 32 }}>
+          <section className="coluna">
             <h1 className="titulo-grande">Você foi chamado para uma partida</h1>
             <p className="corpo-grande suave">Diga como quer ser chamado para entrar na sala.</p>
           </section>
@@ -269,7 +269,7 @@ export default function MatchRoom() {
     return (
       <>
         <TopBar titulo="Sala" nome={session.displayName} />
-        <main className="pagina estreita">
+        <main className="conteudo estreito" style={{ paddingTop: 32 }}>
           <section className="painel">
             {notFound && invite ? (
               <>
@@ -277,7 +277,7 @@ export default function MatchRoom() {
                 <p className="corpo-grande suave">
                   Entre na sala para jogar. O desafio aparece quando os dois confirmarem.
                 </p>
-                <div className="linha">
+                <div className="fila">
                   <button className="botao" disabled={busy} onClick={join}>
                     Entrar na sala
                   </button>
@@ -289,14 +289,14 @@ export default function MatchRoom() {
                 <p className="corpo-grande suave">
                   Esta sala não existe ou já fechou. Confira o link ou crie uma sala nova.
                 </p>
-                <div className="linha">
+                <div className="fila">
                   <Link href="/" className="botao">
                     Criar uma sala
                   </Link>
                 </div>
               </>
             ) : (
-              <p className="suave">Carregando a sala…</p>
+              <p className="legenda">Carregando a sala…</p>
             )}
             <Erro>{error}</Erro>
           </section>

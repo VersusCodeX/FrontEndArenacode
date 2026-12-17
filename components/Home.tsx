@@ -5,7 +5,7 @@ import { browser } from "react-dom";
 import { useRouter } from "next/navigation";
 import GuestForm from "./GuestForm";
 import TopBar from "./TopBar";
-import { Balao, Erro } from "./ui";
+import { Erro } from "./ui";
 import { api, clearSession, loadSession, type CreateMatchResponse } from "@/lib/api";
 import { explicarErro } from "@/lib/text";
 
@@ -51,91 +51,84 @@ export default function Home() {
   return (
     <>
       <TopBar titulo="Jogar" nome={session?.displayName} />
-      <main className="pagina">
-        <section className="chamada">
-          <div className="pilha">
-            <h1 className="titulo-grande">Escolha como jogar</h1>
-            <p className="corpo-grande suave">
-              Jogue contra alguém ou convide um amigo para uma sala. Cada teste que passa enche um
-              balão.
+
+      {/* A divisa parada: o seu lado escolhe, o lado do oponente recebe o convite. */}
+      <section className="topo">
+        <div className="topo-eu">
+          <h1 className="titulo-grande">Escolha como jogar</h1>
+          <p>Jogue contra alguém ou convide um amigo para uma sala.</p>
+          {session && (
+            <p>
+              Você está como <strong>{session.displayName}</strong>.{" "}
+              <button
+                type="button"
+                className="botao-texto"
+                onClick={() => {
+                  clearSession();
+                  setSession(null);
+                }}
+              >
+                Sair
+              </button>
             </p>
-            {session && (
-              <p className="suave">
-                Você está como <strong>{session.displayName}</strong>.{" "}
-                <button
-                  type="button"
-                  className="botao-texto"
-                  onClick={() => {
-                    clearSession();
-                    setSession(null);
-                  }}
-                >
-                  Sair
-                </button>
-              </p>
-            )}
-          </div>
-          <div className="cacho" aria-hidden="true">
-            <Balao cor="rosa" />
-            <Balao cor="amarelo" />
-            <Balao cor="verde" />
-            <Balao cor="violeta" />
-          </div>
-        </section>
+          )}
+        </div>
+        <form className="topo-rival" onSubmit={openRoom}>
+          <label className="campo">
+            <span>Recebeu um convite?</span>
+            <input
+              placeholder="Cole o link"
+              value={roomLink}
+              onChange={(e) => setRoomLink(e.target.value)}
+            />
+          </label>
+          <button className="botao">Entrar na sala</button>
+        </form>
+      </section>
 
+      <main className="conteudo" style={{ paddingTop: 24 }}>
         {!session ? (
-          <GuestForm onLogin={setSession} />
+          <div style={{ maxWidth: 520 }}>
+            <GuestForm onLogin={setSession} />
+          </div>
         ) : (
-          <>
-            <section className="opcoes">
-              <div className="painel opcao">
-                <div className="pilha">
-                  <h2 className="titulo-medio">Sala aberta</h2>
-                  <p className="suave">
-                    Você cria a sala e manda o link. Quem abrir primeiro entra como seu oponente.
-                  </p>
-                </div>
-                <div className="linha">
-                  <button className="botao" disabled={busy} onClick={() => createRoom("PUBLIC")}>
-                    Jogar
-                  </button>
+          <section className="raia">
+            <div className="raia-titulo">
+              <h2 className="titulo-medio">Algoritmos</h2>
+              <span className="legenda">Java 21</span>
+            </div>
+            <article className="linha">
+              <div className="coluna" style={{ gap: 4 }}>
+                <h3>Desafio sorteado</h3>
+                <div className="linha-meta">
+                  <span>30 min</span>
+                  <span>O enunciado aparece quando a partida começar.</span>
                 </div>
               </div>
-
-              <div className="painel opcao">
-                <div className="pilha">
-                  <h2 className="titulo-medio">Sala privada</h2>
-                  <p className="suave">
-                    Só entra quem receber o seu convite. O link vale por 24 horas.
-                  </p>
-                </div>
-                <div className="linha">
-                  <button className="botao" disabled={busy} onClick={() => createRoom("PRIVATE")}>
-                    Convidar
-                  </button>
-                </div>
+              <div className="linha-acoes">
+                <button
+                  className="botao secundario pequeno"
+                  disabled={busy}
+                  onClick={() => createRoom("PRIVATE")}
+                >
+                  Convidar
+                </button>
+                <button
+                  className="botao pequeno"
+                  disabled={busy}
+                  onClick={() => createRoom("PUBLIC")}
+                >
+                  Jogar
+                </button>
               </div>
-
-              <form className="painel opcao" onSubmit={openRoom}>
-                <div className="pilha">
-                  <h2 className="titulo-medio">Recebi um link</h2>
-                  <label className="campo">
-                    Link da sala
-                    <input
-                      placeholder="Cole aqui"
-                      value={roomLink}
-                      onChange={(e) => setRoomLink(e.target.value)}
-                    />
-                  </label>
-                </div>
-                <div className="linha">
-                  <button className="botao secundario">Entrar na sala</button>
-                </div>
-              </form>
-            </section>
-            <Erro>{error}</Erro>
-          </>
+            </article>
+            <p className="legenda">
+              Jogar abre uma sala para quem tiver o link. Convidar abre uma sala privada, e o
+              convite vale por 24 horas.
+            </p>
+          </section>
         )}
+        <Erro>{error}</Erro>
       </main>
     </>
   );

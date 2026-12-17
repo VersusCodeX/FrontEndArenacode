@@ -1,24 +1,34 @@
 "use client";
 
+import { useMemo } from "react";
 import dynamic from "next/dynamic";
 import type { Monaco } from "@monaco-editor/react";
 import type { Match, Player, Problem, Session, Submission } from "@/lib/api";
-import { dicaDoVeredito, formatarRelogio } from "@/lib/text";
+import { dicaDoVeredito, formatarRelogio, infoVeredito } from "@/lib/text";
 import { useTema } from "@/lib/theme";
-import Placar, { type LinhaDoPlacar } from "./Placar";
 import TopBar from "./TopBar";
-import { Dificuldade, Erro, Tabela, TextoDoProblema, Veredito } from "./ui";
+import { Dificuldade, Divisa, Erro, Tabela, Testes, TextoDoProblema, Veredito } from "./ui";
 
 const Editor = dynamic(() => import("@monaco-editor/react"), {
   ssr: false,
   loading: () => (
-    <p className="suave" style={{ padding: 24 }}>
+    <p className="legenda" style={{ padding: 24 }}>
       Carregando o editor…
     </p>
   ),
 });
 
-/** Partida em andamento: placar no topo, editor e enunciado lado a lado. */
+const PENDENTES = ["QUEUED", "RUNNING"];
+// Vereditos em que todos os testes rodaram: o que não passou, falhou.
+const RODARAM_TODOS = [
+  "WRONG_ANSWER",
+  "RUNTIME_ERROR",
+  "TIME_LIMIT_EXCEEDED",
+  "MEMORY_LIMIT_EXCEEDED",
+  "OUTPUT_LIMIT_EXCEEDED",
+];
+
+/** Partida em andamento: a divisa em cima, o editor e o enunciado lado a lado. */
 export default function Partida({
   match,
   me,
@@ -50,90 +60,88 @@ export default function Partida({
 }) {
   const tema = useTema();
   const encerrando = match.status !== "ACTIVE";
-  const total = me?.testsTotal ?? opponent?.testsTotal ?? null;
+  const somenteLeitura = encerrando || !me;
+  // O relógio redesenha a tela a cada meio segundo: as opções do editor só mudam quando precisam,
+  // para o Monaco não se reconfigurar a cada tique.
+  const opcoesDoEditor = useMemo(
+    () => ({
+      minimap: { enabled: false },
+      fontSize: 14,
+      lineHeight: 22,
+      fontFamily: fonteDeCodigo(),
+      lineNumbersMinChars: 3,
+      scrollBeyondLastLine: false,
+      padding: { top: 12, bottom: 12 },
+      readOnly: somenteLeitura,
+      automaticLayout: true,
+      bracketPairColorization: { enabled: false },
+    }),
+    [somenteLeitura],
+  );
+  const ultimo = submissions[0];
+  const total = me?.testsTotal ?? opponent?.testsTotal ?? (ultimo?.result?.testsTotal || null);
   const lider = quemLidera(me, opponent);
 
-  const linhas: LinhaDoPlacar[] = [];
-  for (const [player, nome, cor] of [
-    [me, "Você", "violeta"],
-    [opponent, me ? "Oponente" : "Jogador", "rosa"],
-  ] as const) {
-    if (!player) continue;
-    linhas.push({
-      id: player.userId,
-      nome,
-      passou: player.testsPassed ?? 0,
-      avaliando: Boolean(player.evaluating),
-      destaque: lider === player.userId ? "Na frente" : null,
-      cor,
-    });
-  }
-
-  const ultimo = submissions[0];
+  // Os seus testes mostram o último envio; a divisa mostra o melhor.
   const status = ultimo ? (ultimo.result?.verdict ?? ultimo.status) : null;
-  const urgente = remaining !== null && remaining < 60_000;
+  const pendente = status !== null && PENDENTES.includes(status);
+  const passaram = pendente ? 0 : (ultimo?.result?.testsPassed ?? me?.testsPassed ?? 0);
+  const falharam =
+    !pendente && total && status && RODARAM_TODOS.includes(status) ? total - passaram : 0;
+  const rotuloVeredito =
+    status && falharam > 0
+      ? `${infoVeredito(status).texto} em ${falharam} ${falharam === 1 ? "teste" : "testes"}`
+      : undefined;
 
   return (
     <div className="tela-partida">
-      <TopBar
-        titulo={problem?.title ?? "Partida"}
-        conectado={live}
-        nome={session.displayName}
-        centro={
-          encerrando ? (
-            <span className="cronometro">Encerrando</span>
-          ) : remaining !== null ? (
-            <span className={`cronometro ${urgente ? "urgente" : ""}`} role="timer">
-              {formatarRelogio(remaining)}
-              <small>restantes</small>
-            </span>
-          ) : null
-        }
-      />
-      <main className="pagina">
-        <Placar linhas={linhas} total={total} />
+      <TopBar titulo={problem?.title ?? "Partida"} conectado={live} nome={session.displayName} />
+      <div className="partida-divisa">
+        <Divisa
+          meus={me?.testsPassed ?? 0}
+          deles={opponent?.testsPassed ?? 0}
+          total={total}
+          nomeRival={me ? "Oponente" : "Jogador"}
+          tempo={encerrando ? "00:00" : remaining !== null ? formatarRelogio(remaining) : undefined}
+          ultimoMinuto={!encerrando && remaining !== null && remaining < 60_000}
+          avaliandoEu={Boolean(me?.evaluating)}
+          avaliandoRival={Boolean(opponent?.evaluating)}
+          desempateEu={lider === null ? null : lider === me?.userId ? "eu" : "rival"}
+        />
+      </div>
 
-        <div className="arena">
-          <section className="painel codigo-painel" aria-label="Seu código">
-            <div className="codigo-cabecalho">
-              <code>Main.java</code>
-              <span className="etiqueta">Java 21</span>
-            </div>
-            <div className="editor">
-              <Editor
-                height="100%"
-                defaultLanguage="java"
-                theme={tema === "escuro" ? "arenacode-escuro" : "arenacode-claro"}
-                beforeMount={definirTemas}
-                onMount={(_, monaco) => {
-                  // A fonte de código pode chegar depois do editor; mede de novo quando carregar.
-                  void document.fonts.ready.then(() => monaco.editor.remeasureFonts());
-                }}
-                value={code}
-                onChange={(value) => onCodeChange(value ?? "")}
-                options={{
-                  minimap: { enabled: false },
-                  fontSize: 14,
-                  fontFamily: fonteDeCodigo(),
-                  lineNumbersMinChars: 3,
-                  scrollBeyondLastLine: false,
-                  padding: { top: 16, bottom: 16 },
-                  readOnly: encerrando || !me,
-                  automaticLayout: true,
-                  bracketPairColorization: { enabled: false },
-                }}
-              />
-            </div>
-          </section>
+      <main className="conteudo">
+        <div className="partida">
+          <div>
+            <section className="codigo-painel" aria-label="Seu código">
+              <header>
+                <strong className="rotulo">Main.java</strong>
+                <span>Java 21</span>
+              </header>
+              <div className="editor">
+                <Editor
+                  height="100%"
+                  defaultLanguage="java"
+                  theme={tema === "escuro" ? "arenacode-escuro" : "arenacode-claro"}
+                  beforeMount={definirTemas}
+                  onMount={(_, monaco) => {
+                    // A fonte de código pode chegar depois do editor; mede de novo quando carregar.
+                    void document.fonts.ready.then(() => monaco.editor.remeasureFonts());
+                  }}
+                  value={code}
+                  onChange={(value) => onCodeChange(value ?? "")}
+                  options={opcoesDoEditor}
+                />
+              </div>
+            </section>
+          </div>
 
-          <div className="lateral">
-            <section className="painel enunciado" aria-label="Enunciado">
+          <div>
+            <section className="enunciado" aria-label="Enunciado">
               {problem ? (
                 <>
-                  <div className="linha separada">
-                    <h2 className="titulo-medio">Enunciado</h2>
-                    <Dificuldade valor={problem.difficulty} />
-                  </div>
+                  <h2 className="titulo-medio">Enunciado</h2>
+                  <Dificuldade valor={problem.difficulty} />
                   <TextoDoProblema texto={problem.statement} />
                   <h3>Entrada</h3>
                   <TextoDoProblema texto={problem.inputSpecification} />
@@ -150,74 +158,53 @@ export default function Partida({
                       <h3>Exemplos</h3>
                       <Tabela
                         colunas={["Entrada", "Saída esperada"]}
-                        codigo={[0, 1]}
                         linhas={problem.examples.map((e) => [e.input, e.output])}
                       />
                     </>
                   )}
-                  <p className="corpo-pequeno suave">
+                  <p className="legenda">
                     Limite de {(problem.timeLimitMs / 1000).toLocaleString("pt-BR")} s por teste e{" "}
                     {Math.round(problem.memoryLimitKb / 1024)} MB de memória.
                   </p>
                 </>
               ) : (
-                <p className="suave">Carregando o enunciado…</p>
+                <p className="legenda">Carregando o enunciado…</p>
               )}
             </section>
 
-            <section className="painel" aria-label="Envio">
-              {ultimo && status ? (
-                <div className="pilha">
-                  <div className="linha separada">
-                    <Veredito status={status} />
-                    {ultimo.result && (
-                      <span className="rotulo tabular">
-                        {ultimo.result.testsPassed} de {ultimo.result.testsTotal} testes
-                      </span>
-                    )}
-                  </div>
-                  <p className="suave">{dicaDoVeredito(status, problem)}</p>
-                  {ultimo.compilerOutput && <pre className="saida">{ultimo.compilerOutput}</pre>}
-                </div>
-              ) : (
-                <p className="suave">
-                  Escreva a solução na classe Main e envie quando quiser. Conta o seu melhor envio.
-                </p>
-              )}
-              <div className="linha">
-                <button
-                  className="botao"
-                  onClick={onSubmit}
-                  disabled={encerrando || !me || sending}
-                >
-                  Enviar solução
-                </button>
+            {total ? (
+              <Testes
+                total={total}
+                passaram={passaram}
+                falharam={falharam}
+                rodando={pendente ? total : 0}
+              />
+            ) : (
+              <p className="legenda">Seus testes aparecem quando o primeiro envio for avaliado.</p>
+            )}
+
+            {status ? (
+              <div className="resposta" aria-live="polite">
+                <Veredito status={status} texto={rotuloVeredito} />
+                <p className="legenda">{dicaDoVeredito(status, problem)}</p>
+                {ultimo?.compilerOutput && <pre className="saida">{ultimo.compilerOutput}</pre>}
               </div>
+            ) : (
+              <p className="legenda">
+                Escreva a solução na classe Main e envie quando quiser. Conta o seu melhor envio.
+              </p>
+            )}
+
+            <div className="empurra coluna">
+              <button
+                className="botao largo"
+                onClick={onSubmit}
+                disabled={encerrando || !me || sending}
+              >
+                Enviar solução
+              </button>
               <Erro>{error}</Erro>
-              {submissions.length > 1 && (
-                <div className="pilha envio">
-                  <h3 className="rotulo">Seus envios</h3>
-                  <ul className="historico">
-                    {submissions.map((s, i) => (
-                      <li key={s.id}>
-                        <span className="tabular">
-                          Envio {submissions.length - i}
-                          {match.startedAt &&
-                            ` · aos ${formatarRelogio(
-                              new Date(s.submittedAt).getTime() -
-                                new Date(match.startedAt).getTime(),
-                            )}`}
-                        </span>
-                        <span className="tabular">
-                          {s.result && `${s.result.testsPassed}/${s.result.testsTotal} · `}
-                          <Veredito status={s.result?.verdict ?? s.status} />
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </section>
+            </div>
           </div>
         </div>
       </main>
@@ -239,64 +226,62 @@ export function quemLidera(a: Player | undefined, b: Player | undefined): string
 }
 
 function fonteDeCodigo() {
-  const fonte = getComputedStyle(document.documentElement).getPropertyValue("--font-red-hat-mono");
+  const fonte = getComputedStyle(document.documentElement).getPropertyValue(
+    "--font-jetbrains-mono",
+  );
   return `${fonte.trim() || "ui-monospace"}, monospace`;
 }
 
-// Cores do editor a partir dos tokens dos dois temas.
+function corDosParenteses(cor: string) {
+  return Object.fromEntries(
+    [1, 2, 3, 4, 5, 6].map((n) => [`editorBracketHighlight.foreground${n}`, cor]),
+  );
+}
+
+// Cores do editor a partir dos tokens dos dois temas: palavras-chave em eu, textos em rival-tinta.
 function definirTemas(monaco: Monaco) {
   monaco.editor.defineTheme("arenacode-claro", {
     base: "vs",
     inherit: true,
     rules: [
-      { token: "keyword", foreground: "5B3FE0" },
-      { token: "string", foreground: "007A60" },
-      { token: "number", foreground: "C4175C" },
-      { token: "comment", foreground: "46617D" },
+      { token: "keyword", foreground: "8C1550" },
+      { token: "string", foreground: "0B6B4A" },
+      { token: "number", foreground: "241019" },
+      { token: "comment", foreground: "66495A" },
     ],
     colors: {
       "editor.background": "#FFFFFF",
-      "editor.foreground": "#0E2A47",
-      "editorLineNumber.foreground": "#46617D",
-      "editorLineNumber.activeForeground": "#0E2A47",
-      "editor.lineHighlightBackground": "#E5F3FF",
-      "editor.lineHighlightBorder": "#E5F3FF",
-      "editor.selectionBackground": "#C3DDF2",
-      "editorCursor.foreground": "#5B3FE0",
-      "editorBracketHighlight.foreground1": "#0E2A47",
-      "editorBracketHighlight.foreground2": "#0E2A47",
-      "editorBracketHighlight.foreground3": "#0E2A47",
-      "editorBracketHighlight.foreground4": "#0E2A47",
-      "editorBracketHighlight.foreground5": "#0E2A47",
-      "editorBracketHighlight.foreground6": "#0E2A47",
-      "editorIndentGuide.background1": "#C3DDF2",
+      "editor.foreground": "#241019",
+      "editorLineNumber.foreground": "#66495A",
+      "editorLineNumber.activeForeground": "#241019",
+      "editor.lineHighlightBackground": "#F6F2F5",
+      "editor.lineHighlightBorder": "#F6F2F5",
+      "editor.selectionBackground": "#E6D9E0",
+      "editorCursor.foreground": "#8C1550",
+      "editorIndentGuide.background1": "#E6D9E0",
+      ...corDosParenteses("#241019"),
     },
   });
   monaco.editor.defineTheme("arenacode-escuro", {
     base: "vs-dark",
     inherit: true,
     rules: [
-      { token: "keyword", foreground: "FFD24D" },
-      { token: "string", foreground: "2BE0B5" },
-      { token: "number", foreground: "FF8AB3" },
-      { token: "comment", foreground: "BDB6E8" },
+      { token: "keyword", foreground: "F59AC6" },
+      { token: "string", foreground: "9DF5D0" },
+      { token: "number", foreground: "FAF1F6" },
+      { token: "comment", foreground: "D3B7C6" },
     ],
     colors: {
-      "editor.background": "#271F63",
-      "editor.foreground": "#F3F0FF",
-      "editorLineNumber.foreground": "#BDB6E8",
-      "editorLineNumber.activeForeground": "#F3F0FF",
-      "editor.lineHighlightBackground": "#1A1446",
-      "editor.lineHighlightBorder": "#1A1446",
-      "editor.selectionBackground": "#3A3085",
-      "editorCursor.foreground": "#FFD24D",
-      "editorBracketHighlight.foreground1": "#F3F0FF",
-      "editorBracketHighlight.foreground2": "#F3F0FF",
-      "editorBracketHighlight.foreground3": "#F3F0FF",
-      "editorBracketHighlight.foreground4": "#F3F0FF",
-      "editorBracketHighlight.foreground5": "#F3F0FF",
-      "editorBracketHighlight.foreground6": "#F3F0FF",
-      "editorIndentGuide.background1": "#3A3085",
+      "editor.background": "#2B1925",
+      "editor.foreground": "#FAF1F6",
+      "editorLineNumber.foreground": "#D3B7C6",
+      "editorLineNumber.activeForeground": "#FAF1F6",
+      "editor.lineHighlightBackground": "#1B0F17",
+      "editor.lineHighlightBorder": "#1B0F17",
+      "editor.selectionBackground": "#4A2D3F",
+      "editorCursor.foreground": "#F59AC6",
+      "editorIndentGuide.background1": "#4A2D3F",
+      ...corDosParenteses("#FAF1F6"),
     },
   });
 }

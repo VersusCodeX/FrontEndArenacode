@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import type { Match, Player, Session } from "@/lib/api";
+import { formatarRelogio } from "@/lib/text";
 import TopBar from "./TopBar";
-import { Balao, Erro } from "./ui";
+import { Cronometro, Erro } from "./ui";
 
-/** Antes do início: convite, quem está na sala e a confirmação de pronto. */
+/** Antes do início: a tela dividida ao meio, você de um lado e a vaga do oponente do outro. */
 export default function Sala({
   match,
   me,
@@ -35,72 +36,113 @@ export default function Sala({
   const privada = match.visibility === "PRIVATE";
   const esperando = match.status === "WAITING_FOR_PLAYERS";
   const titulo = privada ? "Sala privada" : "Sala aberta";
+  const estado = (player: Player) => (player.ready ? "pronto" : "aguardando");
 
   return (
     <>
       <TopBar titulo={titulo} conectado={live} nome={session.displayName} />
-      <main className="pagina estreita">
-        <section className="painel">
-          <h1 className="titulo-grande">{titulo}</h1>
-          <div className="linha">
-            <span className="etiqueta">Java 21</span>
-            <span className="etiqueta">{Math.round(match.durationSeconds / 60)} min</span>
+      <main className="conteudo">
+        <div className="sala-titulo">
+          <h1 className="titulo-grande">Desafio sorteado</h1>
+          <div className="sala-meta">
+            <span>Algoritmos</span>
+            <span>Java 21</span>
+            <span>{Math.round(match.durationSeconds / 60)} min</span>
           </div>
-          <p className="suave">O desafio aparece para os dois quando a partida começar.</p>
-        </section>
+          <p className="legenda">O enunciado aparece para os dois quando a partida começar.</p>
+        </div>
 
-        {me && esperando && (
-          <Convite privada={privada} link={inviteLink} busy={busy} onNewInvite={onNewInvite} />
-        )}
-
-        <section className="painel">
-          <h2 className="rotulo">Jogadores</h2>
-          <div className="jogadores">
-            {me ? (
-              <Jogador nome={session.displayName} detalhe="Você" pronto={me.ready} cor="violeta" />
-            ) : (
-              <Vaga texto="Esta vaga pode ser sua" />
-            )}
-            {opponent ? (
-              <Jogador nome="Oponente" pronto={opponent.ready} cor="rosa" />
-            ) : (
-              <Vaga texto="Aguardando oponente" />
-            )}
-          </div>
-
-          {!me && esperando && (
-            <div className="pilha">
-              <p>Você foi chamado para esta partida.</p>
-              <div className="linha">
-                <button className="botao" disabled={busy} onClick={onJoin}>
-                  Entrar na sala
-                </button>
-              </div>
-            </div>
+        <div className="lados">
+          {me ? (
+            <Lado
+              lado="eu"
+              estado={estado(me)}
+              nome={session.displayName}
+              situacao={me.ready ? "Pronto para começar" : "Na sala, falta confirmar"}
+            />
+          ) : (
+            <Lado lado="eu" estado="vaga" nome="Vaga aberta" situacao="Esta vaga pode ser sua" />
           )}
-          {!me && !esperando && <p className="suave">Esta sala já tem dois jogadores.</p>}
+          {opponent ? (
+            <Lado
+              lado="rival"
+              estado={estado(opponent)}
+              nome="Oponente"
+              situacao={opponent.ready ? "Pronto para começar" : "Na sala, falta confirmar"}
+            />
+          ) : (
+            <Lado lado="rival" estado="vaga" nome="Vaga aberta" situacao="Aguardando oponente" />
+          )}
+          <div className="sala-relogio">
+            <Cronometro tempo={formatarRelogio(match.durationSeconds * 1000)} />
+          </div>
+        </div>
+
+        <div className="sala-rodape">
+          {me && esperando && (
+            <Convite privada={privada} link={inviteLink} busy={busy} onNewInvite={onNewInvite} />
+          )}
+
           {me && (
-            <div className="pilha">
-              <div className="linha">
-                <button
-                  className="botao"
-                  disabled={busy || esperando || me.ready}
-                  onClick={onReady}
-                >
-                  Estou pronto
-                </button>
-              </div>
-              <p className="corpo-pequeno suave">
+            <>
+              <button
+                className="botao largo"
+                disabled={busy || esperando || me.ready}
+                onClick={onReady}
+              >
+                Estou pronto
+              </button>
+              <p className="legenda">
                 {me.ready
                   ? "Você já confirmou. A partida começa quando o oponente confirmar."
                   : "Você confirma quando o oponente entrar. Depois disso os dois têm 5 minutos, e o enunciado só aparece no começo."}
               </p>
-            </div>
+            </>
           )}
+          {!me && esperando && (
+            <>
+              <button className="botao largo" disabled={busy} onClick={onJoin}>
+                Entrar na sala
+              </button>
+              <p className="legenda">Você foi chamado para esta partida.</p>
+            </>
+          )}
+          {!me && !esperando && <p className="legenda">Esta sala já tem dois jogadores.</p>}
           <Erro>{error}</Erro>
-        </section>
+        </div>
       </main>
     </>
+  );
+}
+
+const ICONES = {
+  pronto: "M4 10.5L8 14.5L16 5.5",
+  aguardando: "M10 3A7 7 0 1 0 10.01 3M10 6.5V10L12.5 11.5",
+  vaga: "M10 4V16M4 10H16",
+};
+
+/** A metade de um jogador. A vaga aberta é listrada. */
+function Lado({
+  lado,
+  estado,
+  nome,
+  situacao,
+}: {
+  lado: "eu" | "rival";
+  estado: "pronto" | "aguardando" | "vaga";
+  nome: string;
+  situacao: string;
+}) {
+  return (
+    <div className={`lado ${lado} ${estado}`}>
+      <i aria-hidden="true">
+        <svg viewBox="0 0 20 20">
+          <path d={ICONES[estado]} />
+        </svg>
+      </i>
+      <strong>{nome}</strong>
+      <span>{situacao}</span>
+    </div>
   );
 }
 
@@ -137,18 +179,18 @@ function Convite({
 
   return (
     <section className="painel">
-      <h2 className="rotulo">{privada ? "Convite da sala privada" : "Link da sala"}</h2>
+      <h2 className="titulo-medio">Chame o outro lado</h2>
       {link ? (
         <>
-          <div className="convite-link">
+          <div className="convite-linha">
             <code>{link.replace(/^https?:\/\/[^/]+/, "")}</code>
-            <button className="botao pequeno" onClick={copiar} aria-live="polite">
+            <button className="botao rival" onClick={copiar} aria-live="polite">
               {copiado ? "Link copiado" : "Copiar link"}
             </button>
           </div>
-          <p className="corpo-pequeno suave">
+          <p className="legenda">
             {privada
-              ? "Vale por 24 horas. Quem abrir o link entra como seu oponente."
+              ? "O convite vale por 24 horas. Quem abrir o link entra como seu oponente."
               : "Quem abrir o link primeiro entra como seu oponente."}
           </p>
           {falhou && (
@@ -157,56 +199,17 @@ function Convite({
         </>
       ) : (
         <>
-          <p className="suave">
+          <p className="legenda">
             O convite desta sala não está neste aparelho. Gere um novo para mandar ao oponente; o
             anterior deixa de valer.
           </p>
-          <div className="linha">
-            <button className="botao" disabled={busy} onClick={onNewInvite}>
+          <div className="fila">
+            <button className="botao rival" disabled={busy} onClick={onNewInvite}>
               Gerar convite
             </button>
           </div>
         </>
       )}
     </section>
-  );
-}
-
-function Jogador({
-  nome,
-  detalhe,
-  pronto,
-  cor,
-}: {
-  nome: string;
-  detalhe?: string;
-  pronto: boolean;
-  cor: "violeta" | "rosa";
-}) {
-  return (
-    <div className="jogador">
-      <Balao cor={cor} numero={nome.trim().charAt(0).toUpperCase()} />
-      <div className="pilha" style={{ gap: 0 }}>
-        <span className="rotulo">
-          {nome}
-          {detalhe && <span className="suave"> · {detalhe}</span>}
-        </span>
-        <span className="corpo-pequeno suave">
-          {pronto ? "Pronto para começar" : "Na sala, falta confirmar"}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function Vaga({ texto }: { texto: string }) {
-  return (
-    <div className="jogador vago">
-      <Balao cor="rosa" cheio={false} />
-      <div className="pilha" style={{ gap: 0 }}>
-        <span className="rotulo">Vaga aberta</span>
-        <span className="corpo-pequeno suave">{texto}</span>
-      </div>
-    </div>
   );
 }
