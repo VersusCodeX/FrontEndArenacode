@@ -178,3 +178,7 @@ pre {
   border-top: 1px solid var(--border);
   padding-top: 8px;
 }
+
+.live {
+  color: #3ecf8e;
+}

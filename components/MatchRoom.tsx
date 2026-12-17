@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useCallback, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useRef, useState } from "react";
 import { browser } from "react-dom";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -12,9 +12,11 @@ import {
   loadSession,
   type Match,
   type MatchResult,
+  type Player,
   type Problem,
   type Submission,
 } from "@/lib/api";
+import { useMatchEvents, type MatchEvent } from "@/lib/realtime";
 
 const Editor = dynamic(() => import("@monaco-editor/react"), {
   ssr: false,
@@ -84,10 +86,14 @@ export default function MatchRoom() {
   // Diferença entre o relógio do servidor e o local, para o cronômetro.
   const [clockOffset, setClockOffset] = useState(0);
 
+  // Sequência do último evento refletido na tela (snapshot ou evento aplicado).
+  const lastSequence = useRef(0);
+
   const refresh = useCallback(async () => {
     try {
       const data = await api<Match>(`/matches/${id}`);
       setClockOffset(new Date(data.serverTime).getTime() - Date.now());
+      lastSequence.current = data.lastEventSequence;
       setMatch(data);
       setNotFound(false);
     } catch (e) {
@@ -97,18 +103,133 @@ export default function MatchRoom() {
     }
   }, [id]);
 
-  // Estado da sala: consulta a cada 2 s até a partida terminar.
+  // Atualiza as minhas submissões que ainda estão na fila ou executando.
+  const pendingIds = submissions
+    .filter((s) => PENDING_STATUSES.includes(s.status))
+    .map((s) => s.id)
+    .join(",");
+  const refreshPendingSubmissions = useCallback(async () => {
+    for (const submissionId of pendingIds.split(",").filter(Boolean)) {
+      try {
+        const updated = await api<Submission>(`/submissions/${submissionId}`);
+        setSubmissions((list) => list.map((s) => (s.id === updated.id ? updated : s)));
+      } catch {
+        // fica pendente; tenta de novo no próximo evento ou na consulta de reserva
+      }
+    }
+  }, [pendingIds]);
+
+  // Estado inicial da sala.
+  useEffect(() => {
+    if (!session) return;
+    const first = setTimeout(refresh, 0);
+    return () => clearTimeout(first);
+  }, [session, refresh]);
+
+  // Aplica um evento do WebSocket na tela. Eventos já refletidos no snapshot são descartados; uma
+  // lacuna na sequência faz buscar o snapshot de novo (docs/api/openapi.md, "Tempo real").
+  const applyEvent = useCallback(
+    (event: MatchEvent) => {
+      if (event.sequence <= lastSequence.current) return;
+      if (event.sequence > lastSequence.current + 1) {
+        void refresh();
+        return;
+      }
+      lastSequence.current = event.sequence;
+      const payload = event.payload;
+      const userId = payload.userId as string | undefined;
+      const updatePlayer = (change: (player: Player) => Player) =>
+        setMatch((current) =>
+          current && {
+            ...current,
+            lastEventSequence: event.sequence,
+            players: current.players.map((p) => (p.userId === userId ? change(p) : p)),
+          },
+        );
+
+      switch (event.type) {
+        case "PLAYER_JOINED":
+          void refresh();
+          break;
+        case "PLAYER_READY":
+          updatePlayer((p) => ({ ...p, ready: true }));
+          break;
+        case "MATCH_STARTED":
+          setMatch(
+            (current) =>
+              current && {
+                ...current,
+                lastEventSequence: event.sequence,
+                status: "ACTIVE",
+                problemId: payload.problemId as string,
+                startedAt: payload.startedAt as string,
+                endsAt: payload.endsAt as string,
+              },
+          );
+          break;
+        case "SUBMISSION_RECEIVED":
+          updatePlayer((p) => ({ ...p, evaluating: true }));
+          break;
+        case "SUBMISSION_EVALUATED": {
+          const testsPassed = payload.testsPassed as number;
+          const testsTotal = payload.testsTotal as number;
+          updatePlayer((p) => ({
+            ...p,
+            evaluating: false,
+            lastVerdict: payload.verdict as string,
+            testsPassed: Math.max(p.testsPassed ?? 0, testsPassed),
+            testsTotal: testsTotal > 0 ? testsTotal : p.testsTotal,
+          }));
+          if (userId === session?.userId) void refreshPendingSubmissions();
+          break;
+        }
+        case "MATCH_FINISHED": {
+          const results = payload.players as { userId: string; result: string }[];
+          setMatch(
+            (current) =>
+              current && {
+                ...current,
+                lastEventSequence: event.sequence,
+                status: "FINISHED",
+                players: current.players.map((p) => ({
+                  ...p,
+                  result: results.find((r) => r.userId === p.userId)?.result ?? p.result,
+                })),
+              },
+          );
+          break;
+        }
+        case "MATCH_EXPIRED":
+          setMatch(
+            (current) =>
+              current && { ...current, lastEventSequence: event.sequence, status: "EXPIRED" },
+          );
+          break;
+      }
+    },
+    [refresh, refreshPendingSubmissions, session?.userId],
+  );
+
+  // Tempo real: eventos por WebSocket enquanto a partida não terminou.
   const finalStatus =
     match && ["FINISHED", "CANCELLED", "EXPIRED"].includes(match.status) ? match.status : null;
+  const live = useMatchEvents(id, Boolean(session && match && !finalStatus), {
+    onEvent: applyEvent,
+    onConnect: () => {
+      void refresh();
+      void refreshPendingSubmissions();
+    },
+  });
+
+  // Reserva: sem WebSocket, consulta a sala a cada 5 s até reconectar.
   useEffect(() => {
-    if (!session || finalStatus) return;
-    const first = setTimeout(refresh, 0);
-    const timer = setInterval(refresh, 2000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(timer);
-    };
-  }, [session, refresh, finalStatus]);
+    if (!session || !match || finalStatus || live) return;
+    const timer = setInterval(() => {
+      void refresh();
+      void refreshPendingSubmissions();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [session, match, finalStatus, live, refresh, refreshPendingSubmissions]);
 
   // Relógio local para o cronômetro.
   useEffect(() => {
@@ -128,26 +249,6 @@ export default function MatchRoom() {
     if (finalStatus !== "FINISHED" || result) return;
     api<MatchResult>(`/matches/${id}/result`).then(setResult, (e) => setError(e.message));
   }, [finalStatus, result, id]);
-
-  // Acompanha as submissões que ainda estão na fila ou executando.
-  const pendingIds = submissions
-    .filter((s) => PENDING_STATUSES.includes(s.status))
-    .map((s) => s.id)
-    .join(",");
-  useEffect(() => {
-    if (!pendingIds) return;
-    const timer = setInterval(async () => {
-      for (const submissionId of pendingIds.split(",")) {
-        try {
-          const updated = await api<Submission>(`/submissions/${submissionId}`);
-          setSubmissions((list) => list.map((s) => (s.id === updated.id ? updated : s)));
-        } catch {
-          // tenta de novo na próxima volta
-        }
-      }
-    }, 1500);
-    return () => clearInterval(timer);
-  }, [pendingIds]);
 
   if (!session) {
     return (
@@ -226,6 +327,9 @@ export default function MatchRoom() {
           <h2>
             Sala {match.visibility === "PRIVATE" ? "privada" : "pública"} — {label(match.status)}
           </h2>
+          {!finalStatus && (
+            <span className={live ? "live" : "muted"}>{live ? "● ao vivo" : "○ reconectando…"}</span>
+          )}
           {remaining !== null && match.status === "ACTIVE" && (
             <span className={`clock ${remaining < 60_000 ? "urgent" : ""}`}>
               {formatClock(remaining)}
