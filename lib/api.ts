@@ -103,6 +103,8 @@ export type Match = {
   startedAt: string | null;
   endsAt: string | null;
   serverTime: string;
+  /** Sequência do último evento já refletido neste estado (reconexão do WebSocket). */
+  lastEventSequence: number;
   players: Player[];
 };
 
