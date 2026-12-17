@@ -3,27 +3,43 @@
 
 import { ApiError } from "./api";
 
-export type Tom = "sucesso" | "erro" | "aviso" | "neutro";
-export type NomeIcone = "certo" | "errado" | "relogio" | "alerta" | "espera";
+export type Tom = "aceito" | "erro" | "aviso" | "neutro";
 
-type InfoVeredito = { texto: string; tom: Tom; icone: NomeIcone };
+// Cada veredito tem palavra, tom e um traço próprio (do design system), para não depender de cor.
+type InfoVeredito = { texto: string; tom: Tom; traco: string };
 
 const VEREDITOS: Record<string, InfoVeredito> = {
-  QUEUED: { texto: "Na fila", tom: "neutro", icone: "espera" },
-  RUNNING: { texto: "Avaliando", tom: "neutro", icone: "espera" },
-  ACCEPTED: { texto: "Aceito", tom: "sucesso", icone: "certo" },
-  WRONG_ANSWER: { texto: "Resposta errada", tom: "erro", icone: "errado" },
-  COMPILATION_ERROR: { texto: "Erro de compilação", tom: "erro", icone: "errado" },
-  RUNTIME_ERROR: { texto: "Erro de execução", tom: "erro", icone: "errado" },
-  TIME_LIMIT_EXCEEDED: { texto: "Tempo esgotado", tom: "aviso", icone: "relogio" },
-  MEMORY_LIMIT_EXCEEDED: { texto: "Memória esgotada", tom: "aviso", icone: "alerta" },
-  OUTPUT_LIMIT_EXCEEDED: { texto: "Saída grande demais", tom: "aviso", icone: "alerta" },
-  SYSTEM_ERROR: { texto: "Erro do sistema", tom: "aviso", icone: "alerta" },
-  CANCELLED: { texto: "Cancelado", tom: "aviso", icone: "alerta" },
+  QUEUED: { texto: "Na fila", tom: "neutro", traco: "M6 10H6.01M10 10H10.01M14 10H14.01" },
+  RUNNING: { texto: "Avaliando", tom: "neutro", traco: "M6 10H6.01M10 10H10.01M14 10H14.01" },
+  ACCEPTED: { texto: "Aceito", tom: "aceito", traco: "M5 10.5L8.5 14L15 6.5" },
+  WRONG_ANSWER: { texto: "Resposta errada", tom: "erro", traco: "M6 6L14 14M14 6L6 14" },
+  COMPILATION_ERROR: {
+    texto: "Erro de compilação",
+    tom: "erro",
+    traco: "M8 5L4 10L8 15M12 5L16 10L12 15",
+  },
+  RUNTIME_ERROR: { texto: "Erro de execução", tom: "erro", traco: "M10 5V11M10 14.5V15" },
+  TIME_LIMIT_EXCEEDED: { texto: "Tempo esgotado", tom: "aviso", traco: "M10 5V10L13.5 12" },
+  MEMORY_LIMIT_EXCEEDED: {
+    texto: "Memória excedida",
+    tom: "aviso",
+    traco: "M6 14V10M10 14V6M14 14V8",
+  },
+  OUTPUT_LIMIT_EXCEEDED: {
+    texto: "Saída excedida",
+    tom: "aviso",
+    traco: "M5 10H15M11 6L15 10L11 14",
+  },
+  SYSTEM_ERROR: {
+    texto: "Erro do sistema",
+    tom: "neutro",
+    traco: "M7.5 7.5C7.5 4.5 12.5 4.5 12.5 7.5C12.5 9.5 10 9.5 10 12M10 15V15.2",
+  },
+  CANCELLED: { texto: "Cancelado", tom: "neutro", traco: "M6 6L14 14" },
 };
 
 export function infoVeredito(status: string): InfoVeredito {
-  return VEREDITOS[status] ?? { texto: status, tom: "neutro", icone: "alerta" };
+  return VEREDITOS[status] ?? { texto: status, tom: "neutro", traco: "M10 5V11M10 14.5V15" };
 }
 
 /** O que fazer depois de cada veredito. */
@@ -36,9 +52,9 @@ export function dicaDoVeredito(
   switch (status) {
     case "QUEUED":
     case "RUNNING":
-      return "Seus balões enchem enquanto o envio é avaliado.";
+      return "Seus testes estão rodando. Conta o seu melhor envio.";
     case "ACCEPTED":
-      return "Todos os testes passaram.";
+      return "Todos os testes passaram. A divisa é sua.";
     case "WRONG_ANSWER":
       return "A saída de algum teste não bateu. Confira os exemplos e envie de novo. Conta o seu melhor envio.";
     case "COMPILATION_ERROR":

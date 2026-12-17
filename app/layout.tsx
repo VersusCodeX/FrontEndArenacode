@@ -1,25 +1,25 @@
 import type { Metadata } from "next";
-import { Gabarito, Red_Hat_Mono } from "next/font/google";
+import { Bricolage_Grotesque, JetBrains_Mono } from "next/font/google";
 import { SCRIPT_DO_TEMA } from "@/lib/theme";
 import "./globals.css";
 
-// Gabarito para a interface; Red Hat Mono só para código, links e tabelas de dados.
-const gabarito = Gabarito({
+// Bricolage Grotesque para a interface; JetBrains Mono só para código, links e tabelas de dados.
+const bricolage = Bricolage_Grotesque({
   subsets: ["latin"],
-  weight: ["500", "800", "900"],
-  variable: "--font-gabarito",
+  weight: ["500", "700", "800"],
+  variable: "--font-bricolage",
 });
 
-const redHatMono = Red_Hat_Mono({
+const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   weight: "400",
-  variable: "--font-red-hat-mono",
+  variable: "--font-jetbrains-mono",
 });
 
 export const metadata: Metadata = {
   title: "ArenaCode",
   description:
-    "Duelos de programação um contra um, em tempo real. Cada teste que passa enche um balão.",
+    "Duelos de programação um contra um, em tempo real. Cada teste que passa puxa a divisa para o seu lado.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -27,7 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="pt-BR"
       data-theme="claro"
-      className={`${gabarito.variable} ${redHatMono.variable}`}
+      className={`${bricolage.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <head>

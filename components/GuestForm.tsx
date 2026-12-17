@@ -32,9 +32,9 @@ export default function GuestForm({
   return (
     <form onSubmit={submit} className="painel">
       <h2 className="titulo-medio">{titulo}</h2>
-      <p className="suave">Você entra como convidado, sem senha.</p>
+      <p className="legenda">Você entra como convidado, sem senha.</p>
       <label className="campo">
-        Seu nome
+        <span>Seu nome</span>
         <input
           placeholder="Opcional"
           value={name}
@@ -43,7 +43,7 @@ export default function GuestForm({
           onChange={(e) => setName(e.target.value)}
         />
       </label>
-      <div className="linha">
+      <div className="fila">
         <button className="botao" disabled={busy}>
           Entrar
         </button>
