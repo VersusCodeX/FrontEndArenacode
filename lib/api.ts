@@ -90,6 +90,8 @@ export type Player = {
   result: string;
   testsPassed: number | null;
   testsTotal: number | null;
+  /** Envio da submissão que atingiu testsPassed; desempata o placar. */
+  bestPassedAt: string | null;
   lastVerdict: string | null;
   evaluating: boolean | null;
 };

@@ -2,10 +2,14 @@
 
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { browser } from "react-dom";
-import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import GuestForm from "./GuestForm";
+import Partida from "./Partida";
+import Resultado, { SalaFechada } from "./Resultado";
+import Sala from "./Sala";
+import TopBar from "./TopBar";
+import { Erro } from "./ui";
 import {
   api,
   ApiError,
@@ -17,11 +21,7 @@ import {
   type Submission,
 } from "@/lib/api";
 import { useMatchEvents, type MatchEvent } from "@/lib/realtime";
-
-const Editor = dynamic(() => import("@monaco-editor/react"), {
-  ssr: false,
-  loading: () => <p>Carregando editor…</p>,
-});
+import { explicarErro } from "@/lib/text";
 
 const TEMPLATE = `import java.io.*;
 import java.util.*;
@@ -34,54 +34,27 @@ public class Main {
 }
 `;
 
-const LABELS: Record<string, string> = {
-  WAITING_FOR_PLAYERS: "Aguardando oponente",
-  READY: "Aguardando os dois confirmarem",
-  ACTIVE: "Em andamento",
-  FINISHING: "Encerrando…",
-  FINISHED: "Encerrada",
-  CANCELLED: "Cancelada",
-  EXPIRED: "Expirada",
-  QUEUED: "Na fila",
-  RUNNING: "Executando",
-  ACCEPTED: "Aceito",
-  WRONG_ANSWER: "Resposta errada",
-  COMPILATION_ERROR: "Erro de compilação",
-  RUNTIME_ERROR: "Erro de execução",
-  TIME_LIMIT_EXCEEDED: "Tempo excedido",
-  MEMORY_LIMIT_EXCEEDED: "Memória excedida",
-  OUTPUT_LIMIT_EXCEEDED: "Saída excedida",
-  SYSTEM_ERROR: "Erro do sistema",
-  WIN: "Vitória",
-  LOSS: "Derrota",
-  DRAW: "Empate",
-  FORFEIT: "Desistência",
-  DISCONNECTED: "Desconectado",
-  PENDING: "—",
-};
-const label = (value: string | null | undefined) => (value ? (LABELS[value] ?? value) : "—");
 const PENDING_STATUSES = ["QUEUED", "RUNNING"];
-
-function formatClock(ms: number) {
-  const total = Math.max(0, Math.ceil(ms / 1000));
-  const minutes = Math.floor(total / 60);
-  const seconds = total % 60;
-  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
-}
+const FINAL_STATUSES = ["FINISHED", "CANCELLED", "EXPIRED"];
 
 export default function MatchRoom() {
-  use(browser("A sessão fica no localStorage."));
+  use(browser("A sessão e o código ficam no localStorage."));
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const invite = useSearchParams().get("invite");
   const [session, setSession] = useState(loadSession);
 
   const [match, setMatch] = useState<Match | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [result, setResult] = useState<MatchResult | null>(null);
-  const [code, setCode] = useState(TEMPLATE);
+  // O código fica salvo no aparelho: recarregar a página não apaga a solução.
+  const codeKey = `arenacode.codigo.${id}`;
+  const [code, setCode] = useState(() => localStorage.getItem(codeKey) ?? TEMPLATE);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [sending, setSending] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   // Diferença entre o relógio do servidor e o local, para o cronômetro.
   const [clockOffset, setClockOffset] = useState(0);
@@ -98,7 +71,7 @@ export default function MatchRoom() {
       setNotFound(false);
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) setNotFound(true);
-      else setError((e as Error).message);
+      else setError(explicarErro(e));
       if (!loadSession()) setSession(null);
     }
   }, [id]);
@@ -139,12 +112,13 @@ export default function MatchRoom() {
       const payload = event.payload;
       const userId = payload.userId as string | undefined;
       const updatePlayer = (change: (player: Player) => Player) =>
-        setMatch((current) =>
-          current && {
-            ...current,
-            lastEventSequence: event.sequence,
-            players: current.players.map((p) => (p.userId === userId ? change(p) : p)),
-          },
+        setMatch(
+          (current) =>
+            current && {
+              ...current,
+              lastEventSequence: event.sequence,
+              players: current.players.map((p) => (p.userId === userId ? change(p) : p)),
+            },
         );
 
       switch (event.type) {
@@ -173,13 +147,17 @@ export default function MatchRoom() {
         case "SUBMISSION_EVALUATED": {
           const testsPassed = payload.testsPassed as number;
           const testsTotal = payload.testsTotal as number;
-          updatePlayer((p) => ({
-            ...p,
-            evaluating: false,
-            lastVerdict: payload.verdict as string,
-            testsPassed: Math.max(p.testsPassed ?? 0, testsPassed),
-            testsTotal: testsTotal > 0 ? testsTotal : p.testsTotal,
-          }));
+          updatePlayer((p) => {
+            const improved = testsPassed > (p.testsPassed ?? 0);
+            return {
+              ...p,
+              evaluating: false,
+              lastVerdict: payload.verdict as string,
+              testsPassed: Math.max(p.testsPassed ?? 0, testsPassed),
+              testsTotal: testsTotal > 0 ? testsTotal : p.testsTotal,
+              bestPassedAt: improved ? (payload.submittedAt as string) : p.bestPassedAt,
+            };
+          });
           if (userId === session?.userId) void refreshPendingSubmissions();
           break;
         }
@@ -211,8 +189,7 @@ export default function MatchRoom() {
   );
 
   // Tempo real: eventos por WebSocket enquanto a partida não terminou.
-  const finalStatus =
-    match && ["FINISHED", "CANCELLED", "EXPIRED"].includes(match.status) ? match.status : null;
+  const finalStatus = match && FINAL_STATUSES.includes(match.status) ? match.status : null;
   const live = useMatchEvents(id, Boolean(session && match && !finalStatus), {
     onEvent: applyEvent,
     onConnect: () => {
@@ -241,73 +218,138 @@ export default function MatchRoom() {
   const started = Boolean(match?.startedAt);
   useEffect(() => {
     if (!started || problem) return;
-    api<Problem>(`/matches/${id}/problem`).then(setProblem, (e) => setError(e.message));
+    api<Problem>(`/matches/${id}/problem`).then(setProblem, (e) => setError(explicarErro(e)));
   }, [started, problem, id]);
 
   // Resultado final.
   useEffect(() => {
     if (finalStatus !== "FINISHED" || result) return;
-    api<MatchResult>(`/matches/${id}/result`).then(setResult, (e) => setError(e.message));
+    api<MatchResult>(`/matches/${id}/result`).then(setResult, (e) => setError(explicarErro(e)));
   }, [finalStatus, result, id]);
 
   if (!session) {
     return (
       <>
-        <p>Para entrar nesta sala, entre como convidado.</p>
-        <GuestForm onLogin={setSession} />
+        <TopBar titulo="Sala" />
+        <main className="pagina estreita">
+          <section className="pilha">
+            <h1 className="titulo-grande">Você foi chamado para uma partida</h1>
+            <p className="corpo-grande suave">Diga como quer ser chamado para entrar na sala.</p>
+          </section>
+          <GuestForm onLogin={setSession} />
+        </main>
       </>
     );
   }
 
-  async function act(action: () => Promise<unknown>) {
+  async function act(action: () => Promise<unknown>, contexto?: "convite") {
     setError(null);
+    setBusy(true);
     try {
       await action();
       await refresh();
     } catch (e) {
-      setError((e as Error).message);
+      setError(explicarErro(e, contexto));
+    } finally {
+      setBusy(false);
     }
   }
 
   const join = () =>
-    act(() =>
-      api(`/matches/${id}/join`, {
-        method: "POST",
-        body: invite ? { inviteToken: invite } : undefined,
-      }),
+    act(
+      () =>
+        api(`/matches/${id}/join`, {
+          method: "POST",
+          body: invite ? { inviteToken: invite } : undefined,
+        }),
+      invite ? "convite" : undefined,
     );
 
   if (notFound || !match) {
     return (
-      <div className="card">
-        {notFound ? (
-          invite ? (
-            <>
-              <p>Você foi convidado para esta sala.</p>
-              <button onClick={join}>Entrar na sala</button>
-            </>
-          ) : (
-            <p>Sala não encontrada.</p>
-          )
-        ) : (
-          <p>Carregando sala…</p>
-        )}
-        {error && <p className="error">{error}</p>}
-        <Link href="/">Voltar</Link>
-      </div>
+      <>
+        <TopBar titulo="Sala" nome={session.displayName} />
+        <main className="pagina estreita">
+          <section className="painel">
+            {notFound && invite ? (
+              <>
+                <h1 className="titulo-grande">Você foi convidado</h1>
+                <p className="corpo-grande suave">
+                  Entre na sala para jogar. O desafio aparece quando os dois confirmarem.
+                </p>
+                <div className="linha">
+                  <button className="botao" disabled={busy} onClick={join}>
+                    Entrar na sala
+                  </button>
+                </div>
+              </>
+            ) : notFound ? (
+              <>
+                <h1 className="titulo-grande">Sala não encontrada</h1>
+                <p className="corpo-grande suave">
+                  Esta sala não existe ou já fechou. Confira o link ou crie uma sala nova.
+                </p>
+                <div className="linha">
+                  <Link href="/" className="botao">
+                    Criar uma sala
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <p className="suave">Carregando a sala…</p>
+            )}
+            <Erro>{error}</Erro>
+          </section>
+        </main>
+      </>
     );
   }
 
   const me = match.players.find((p) => p.userId === session.userId);
   const opponent = match.players.find((p) => p.userId !== session.userId);
-  const remaining = match.endsAt
-    ? new Date(match.endsAt).getTime() - (now + clockOffset)
-    : null;
-  const inviteLink =
-    `${window.location.origin}/match/${id}` + (invite ? `?invite=${encodeURIComponent(invite)}` : "");
+
+  if (match.status === "FINISHED") {
+    return <Resultado result={result} problem={problem} session={session} />;
+  }
+  if (finalStatus) {
+    return <SalaFechada status={finalStatus} session={session} />;
+  }
+
+  if (match.status === "WAITING_FOR_PLAYERS" || match.status === "READY") {
+    const inviteLink =
+      match.visibility === "PRIVATE" && !invite
+        ? null
+        : `${window.location.origin}/match/${id}` +
+          (invite ? `?invite=${encodeURIComponent(invite)}` : "");
+    return (
+      <Sala
+        match={match}
+        me={me}
+        opponent={opponent}
+        session={session}
+        inviteLink={inviteLink}
+        live={live}
+        busy={busy}
+        error={error}
+        onJoin={join}
+        onReady={() => act(() => api(`/matches/${id}/ready`, { method: "POST" }))}
+        onNewInvite={() =>
+          act(async () => {
+            const issued = await api<{ inviteToken: string }>(`/matches/${id}/invitations`, {
+              method: "POST",
+            });
+            router.replace(`/match/${id}?invite=${encodeURIComponent(issued.inviteToken)}`);
+          })
+        }
+      />
+    );
+  }
+
+  const remaining = match.endsAt ? new Date(match.endsAt).getTime() - (now + clockOffset) : null;
 
   async function submit() {
     setError(null);
+    setSending(true);
     try {
       const created = await api<Submission>("/submissions", {
         method: "POST",
@@ -316,178 +358,34 @@ export default function MatchRoom() {
       });
       setSubmissions((list) => [created, ...list]);
     } catch (e) {
-      setError((e as Error).message);
+      setError(explicarErro(e));
+    } finally {
+      setSending(false);
     }
   }
 
   return (
-    <>
-      <div className="card">
-        <div className="row spread">
-          <h2>
-            Sala {match.visibility === "PRIVATE" ? "privada" : "pública"} — {label(match.status)}
-          </h2>
-          {!finalStatus && (
-            <span className={live ? "live" : "muted"}>{live ? "● ao vivo" : "○ reconectando…"}</span>
-          )}
-          {remaining !== null && match.status === "ACTIVE" && (
-            <span className={`clock ${remaining < 60_000 ? "urgent" : ""}`}>
-              {formatClock(remaining)}
-            </span>
-          )}
-        </div>
-
-        <table>
-          <thead>
-            <tr>
-              <th>Jogador</th>
-              <th>Pronto</th>
-              <th>Testes</th>
-              <th>Último veredito</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[me, opponent].map((player, index) =>
-              player ? (
-                <tr key={player.userId}>
-                  <td>{player === me ? `Você (${session.displayName})` : "Oponente"}</td>
-                  <td>{player.ready ? "sim" : "não"}</td>
-                  <td>
-                    {player.testsPassed ?? 0}/{player.testsTotal ?? "?"}
-                  </td>
-                  <td>{player.evaluating ? "avaliando…" : label(player.lastVerdict)}</td>
-                </tr>
-              ) : (
-                <tr key={index}>
-                  <td colSpan={4}>
-                    <em>{index === 0 ? "Você ainda não está na sala" : "Aguardando oponente"}</em>
-                  </td>
-                </tr>
-              ),
-            )}
-          </tbody>
-        </table>
-
-        {!me && match.status === "WAITING_FOR_PLAYERS" && (
-          <button onClick={join}>Entrar na sala</button>
-        )}
-        {me && match.status === "WAITING_FOR_PLAYERS" && (
-          <p>
-            Envie este link ao oponente: <code className="select">{inviteLink}</code>
-          </p>
-        )}
-        {me && match.status === "READY" && !me.ready && (
-          <button onClick={() => act(() => api(`/matches/${id}/ready`, { method: "POST" }))}>
-            Estou pronto
-          </button>
-        )}
-        {me && match.status === "READY" && me.ready && <p>Aguardando o oponente confirmar…</p>}
-        {error && <p className="error">{error}</p>}
-      </div>
-
-      {finalStatus && (
-        <div className="card">
-          {result ? (
-            <>
-              <h2>
-                {result.draw
-                  ? "Empate"
-                  : result.winnerUserId === session.userId
-                    ? "Você venceu! 🏆"
-                    : "Você perdeu"}
-              </h2>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Jogador</th>
-                    <th>Resultado</th>
-                    <th>Testes</th>
-                    <th>Tempo</th>
-                    <th>Submissões</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.players.map((p) => (
-                    <tr key={p.userId}>
-                      <td>{p.userId === session.userId ? "Você" : "Oponente"}</td>
-                      <td>{label(p.result)}</td>
-                      <td>
-                        {p.testsPassed}/{p.testsTotal ?? "?"}
-                      </td>
-                      <td>{p.timeMillis === null ? "—" : formatClock(p.timeMillis)}</td>
-                      <td>{p.submissions.length}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          ) : (
-            <p>Partida {label(finalStatus).toLowerCase()}.</p>
-          )}
-          <Link href="/">Nova partida</Link>
-        </div>
-      )}
-
-      {problem && (
-        <div className="arena">
-          <div className="card problem">
-            <h2>{problem.title}</h2>
-            <p className="muted">
-              {problem.difficulty} · {problem.timeLimitMs} ms · {Math.round(problem.memoryLimitKb / 1024)} MB
-            </p>
-            <div className="text">{problem.statement}</div>
-            <h3>Entrada</h3>
-            <div className="text">{problem.inputSpecification}</div>
-            <h3>Saída</h3>
-            <div className="text">{problem.outputSpecification}</div>
-            {problem.constraintsDescription && (
-              <>
-                <h3>Restrições</h3>
-                <div className="text">{problem.constraintsDescription}</div>
-              </>
-            )}
-            {problem.examples.map((example, index) => (
-              <div key={index}>
-                <h3>Exemplo {index + 1}</h3>
-                <div className="row">
-                  <pre>{example.input}</pre>
-                  <pre>{example.output}</pre>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="card">
-            <div className="row spread">
-              <h3>Solução (Java 21, classe Main)</h3>
-              <button onClick={submit} disabled={match.status !== "ACTIVE" || !me}>
-                Enviar
-              </button>
-            </div>
-            <Editor
-              height="420px"
-              defaultLanguage="java"
-              theme="vs-dark"
-              value={code}
-              onChange={(value) => setCode(value ?? "")}
-              options={{ minimap: { enabled: false }, fontSize: 14 }}
-            />
-            {submissions.map((s) => (
-              <div key={s.id} className="submission">
-                <strong>{label(s.result?.verdict ?? s.status)}</strong>
-                {s.result && (
-                  <span>
-                    {" "}
-                    — {s.result.testsPassed}/{s.result.testsTotal} testes
-                    {s.result.executionMs !== null && ` · ${s.result.executionMs} ms`}
-                  </span>
-                )}
-                {s.compilerOutput && <pre>{s.compilerOutput}</pre>}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </>
+    <Partida
+      match={match}
+      me={me}
+      opponent={opponent}
+      session={session}
+      problem={problem}
+      remaining={remaining}
+      live={live}
+      code={code}
+      onCodeChange={(value) => {
+        setCode(value);
+        try {
+          localStorage.setItem(codeKey, value);
+        } catch {
+          // sem espaço no localStorage: o código só não sobrevive a um recarregamento
+        }
+      }}
+      submissions={submissions}
+      sending={sending}
+      error={error}
+      onSubmit={submit}
+    />
   );
 }

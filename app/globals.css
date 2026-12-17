@@ -1,13 +1,68 @@
-:root {
-  --bg: #0f1115;
-  --card: #181b22;
-  --border: #2a2f3a;
-  --text: #e6e6e6;
-  --muted: #9aa0aa;
-  --accent: #4f8cff;
-  --error: #ff6b6b;
+/* ArenaCode Balões: tokens do design system. Os dois temas usam os mesmos nomes; o tema vem do
+   atributo data-theme no <html> (claro ou escuro), definido antes da primeira pintura. */
+
+:root,
+[data-theme="claro"] {
+  --fundo: #e5f3ff;
+  --superficie: #ffffff;
+  --acao: #5b3fe0;
+  --sucesso: #007a60;
+  --erro: #c4175c;
+  --aviso: #8a5b00;
+  --borda: #c3ddf2;
+  --borda-forte: #5f7d9c;
+  --texto: #0e2a47;
+  --texto-suave: #46617d;
+  --sobre-acao: #ffffff;
+  --sobre-balao: #0e2a47;
+  --sobre-violeta: #ffffff;
+  --sobre-erro: #ffffff;
+  --balao-rosa: #ff4d8d;
+  --balao-amarelo: #ffb800;
+  --balao-verde: #00a884;
+  --balao-violeta: #6c4cff;
+  color-scheme: light;
+}
+
+[data-theme="escuro"] {
+  --fundo: #1a1446;
+  --superficie: #271f63;
+  --acao: #ffd24d;
+  --sucesso: #2be0b5;
+  --erro: #ff8ab3;
+  --aviso: #ffd24d;
+  --borda: #3a3085;
+  --borda-forte: #8a7fd0;
+  --texto: #f3f0ff;
+  --texto-suave: #bdb6e8;
+  --sobre-acao: #1a1446;
+  --sobre-balao: #1a1446;
+  --sobre-violeta: #1a1446;
+  --sobre-erro: #1a1446;
+  --balao-rosa: #ff6fa3;
+  --balao-amarelo: #ffd24d;
+  --balao-verde: #2be0b5;
+  --balao-violeta: #9c8cff;
   color-scheme: dark;
 }
+
+:root {
+  --espaco-4: 4px;
+  --espaco-8: 8px;
+  --espaco-12: 12px;
+  --espaco-16: 16px;
+  --espaco-24: 24px;
+  --espaco-32: 32px;
+  --espaco-48: 48px;
+  --raio-base: 12px;
+  --raio-painel: 24px;
+  --raio-pilula: 999px;
+  --controle: 52px;
+  --fonte: var(--font-gabarito), system-ui, sans-serif;
+  --fonte-codigo: var(--font-red-hat-mono), ui-monospace, monospace;
+}
+
+/* ---- Base ---- */
 
 * {
   box-sizing: border-box;
@@ -15,170 +70,908 @@
 
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: system-ui, sans-serif;
+  min-height: 100vh;
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: var(--fonte);
+  font-size: 15px;
+  font-weight: 500;
   line-height: 1.5;
 }
 
-header {
-  padding: 12px 24px;
-  border-bottom: 1px solid var(--border);
-  font-weight: bold;
-  font-size: 1.2rem;
-}
-
-main {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+h1,
+h2,
+h3,
+p {
+  margin: 0;
 }
 
 a {
-  color: var(--accent);
+  color: inherit;
 }
 
-h2,
-h3 {
-  margin: 0 0 8px;
+:focus-visible {
+  outline: 3px solid var(--texto);
+  outline-offset: 2px;
 }
 
-.card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 16px;
+code,
+pre,
+kbd {
+  font-family: var(--fonte-codigo);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.pagina {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: var(--espaco-24);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--espaco-24);
+}
+
+.pagina.estreita {
+  max-width: 880px;
+}
+
+/* ---- Tipografia ---- */
+
+.titulo-grande {
+  font-size: 36px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.titulo-medio {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.rotulo {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.corpo-grande {
+  font-size: 17px;
+}
+
+.corpo-pequeno {
+  font-size: 13px;
+}
+
+.suave {
+  color: var(--texto-suave);
+}
+
+.texto-corrido {
+  white-space: pre-wrap;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Superfícies ---- */
+
+.painel {
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-painel);
+  padding: var(--espaco-24);
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-16);
   min-width: 0;
 }
 
-.row {
+.pilha {
   display: flex;
-  gap: 10px;
+  flex-direction: column;
+  gap: var(--espaco-8);
+}
+
+.linha {
+  display: flex;
   align-items: center;
+  gap: var(--espaco-12);
   flex-wrap: wrap;
 }
 
-.spread {
+.linha.separada {
   justify-content: space-between;
 }
 
-input {
-  padding: 8px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--text);
-  font-size: 1rem;
-}
+/* ---- Botão ---- */
 
-button {
-  padding: 8px 14px;
-  border-radius: 6px;
-  border: none;
-  background: var(--accent);
-  color: white;
-  font-size: 1rem;
+.botao {
+  min-height: var(--controle);
+  padding: 0 var(--espaco-24);
+  border-radius: var(--raio-pilula);
+  border: 2px solid var(--acao);
+  background: var(--acao);
+  color: var(--sobre-acao);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
   cursor: pointer;
-  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-8);
+  white-space: nowrap;
+  text-decoration: none;
 }
 
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
+.botao.secundario {
+  background: transparent;
+  color: var(--texto);
+  border-color: var(--borda-forte);
 }
 
-button.link {
+.botao.pequeno {
+  min-height: 40px;
+  padding: 0 var(--espaco-16);
+  font-size: 15px;
+}
+
+.botao:disabled {
+  cursor: not-allowed;
+  background: transparent;
+  color: var(--texto-suave);
+  border-color: var(--borda-forte);
+  border-style: dashed;
+}
+
+.botao-texto {
   background: none;
-  color: var(--accent);
+  border: none;
   padding: 0;
+  font: inherit;
+  font-weight: 800;
+  color: var(--texto);
   text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
-table {
+/* ---- Campo de texto ---- */
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-8);
+  font-weight: 800;
+}
+
+.campo input {
+  min-height: var(--controle);
+  padding: 0 var(--espaco-24);
+  border-radius: var(--raio-pilula);
+  border: 2px solid var(--borda-forte);
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-weight: 500;
+  font-size: 17px;
+  width: 100%;
+}
+
+.campo input::placeholder {
+  color: var(--texto-suave);
+}
+
+/* ---- Mensagens com estado (sempre com ícone ou palavra) ---- */
+
+.mensagem {
+  display: flex;
+  gap: var(--espaco-8);
+  align-items: flex-start;
+}
+
+.mensagem svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.mensagem.erro {
+  color: var(--erro);
+}
+
+.mensagem.aviso {
+  color: var(--aviso);
+}
+
+/* ---- Barra superior ---- */
+
+.barra {
+  background: var(--superficie);
+  border-bottom: 1px solid var(--borda);
+}
+
+.barra-conteudo {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: var(--espaco-12) var(--espaco-24);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--espaco-16);
+}
+
+.barra-esquerda,
+.barra-direita {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-16);
+  min-width: 0;
+}
+
+.barra-direita {
+  justify-content: flex-end;
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-8);
+  font-size: 22px;
+  font-weight: 900;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.marca .balao {
+  width: 24px;
+}
+
+.marca .balao::after {
+  bottom: -4px;
+  width: 6px;
+  height: 5px;
+}
+
+.barra-titulo {
+  font-weight: 800;
+  color: var(--texto-suave);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--raio-pilula);
+  background: var(--balao-violeta);
+  color: var(--sobre-violeta);
+  display: inline-grid;
+  place-items: center;
+  font-weight: 900;
+  flex: none;
+}
+
+.troca-tema .para-claro,
+[data-theme="escuro"] .troca-tema .para-escuro {
+  display: none;
+}
+
+[data-theme="escuro"] .troca-tema .para-claro {
+  display: inline;
+}
+
+/* ---- Conexão ---- */
+
+.conexao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-8);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.conexao::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: var(--raio-pilula);
+  background: var(--sucesso);
+}
+
+.conexao.caiu {
+  color: var(--aviso);
+}
+
+.conexao.caiu::before {
+  background: transparent;
+  border: 2px solid var(--aviso);
+}
+
+/* ---- Cronômetro ---- */
+
+.cronometro {
+  font-size: 32px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.cronometro small {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--texto-suave);
+  margin-left: var(--espaco-8);
+}
+
+.cronometro.urgente {
+  color: var(--erro);
+}
+
+/* ---- Etiquetas ---- */
+
+.etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-8);
+  min-height: 32px;
+  padding: 0 var(--espaco-12);
+  border-radius: var(--raio-pilula);
+  border: 2px solid var(--borda-forte);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.etiqueta.destaque {
+  background: var(--acao);
+  border-color: var(--acao);
+  color: var(--sobre-acao);
+}
+
+/* Dificuldade: a quantidade de pontos cheios repete o nível, além da palavra. */
+.dificuldade .pontos {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.dificuldade .pontos i {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--raio-pilula);
+  border: 1.5px solid currentColor;
+}
+
+.dificuldade .pontos i.cheio {
+  background: currentColor;
+}
+
+/* ---- Balão ---- */
+
+.balao {
+  --cor: var(--balao-violeta);
+  --sobre: var(--sobre-balao);
+  position: relative;
+  width: 100%;
+  max-width: 40px;
+  aspect-ratio: 5 / 6;
+  display: grid;
+  place-items: center;
+  border-radius: 50% 50% 50% 50% / 45% 45% 55% 55%;
+  font-size: 15px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  container-type: inline-size;
+}
+
+/* Nó do balão. */
+.balao::after {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  width: 8px;
+  height: 6px;
+  translate: -50% 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.balao.violeta {
+  --cor: var(--balao-violeta);
+  --sobre: var(--sobre-violeta);
+}
+
+.balao.rosa {
+  --cor: var(--balao-rosa);
+}
+
+.balao.amarelo {
+  --cor: var(--balao-amarelo);
+}
+
+.balao.verde {
+  --cor: var(--balao-verde);
+}
+
+.balao.passou {
+  background: var(--cor);
+  color: var(--sobre);
+}
+
+.balao.passou::after {
+  background: var(--cor);
+}
+
+/* Ainda não passou: só o contorno tracejado, sem preenchimento. */
+.balao.vazio {
+  border: 2px dashed var(--borda-forte);
+  color: var(--texto-suave);
+}
+
+.balao.vazio::after {
+  background: var(--borda-forte);
+}
+
+@container (max-width: 22px) {
+  .balao-numero {
+    display: none;
+  }
+}
+
+/* O único movimento da interface: enche enquanto avalia, sobe quando passa. */
+@media (prefers-reduced-motion: no-preference) {
+  .balao.enchendo {
+    animation: encher 1.2s ease-in-out infinite alternate;
+  }
+
+  .balao.subiu {
+    animation: subir 0.9s ease-out;
+  }
+}
+
+@keyframes encher {
+  from {
+    transform: scale(0.82);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes subir {
+  0% {
+    transform: translateY(14px) scale(0.85);
+  }
+  60% {
+    transform: translateY(-8px) scale(1.04);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ---- Placar de balões ---- */
+
+.placar {
+  display: grid;
+  gap: var(--espaco-16);
+}
+
+.placar-jogador {
+  display: grid;
+  grid-template-columns: minmax(96px, 140px) 1fr auto;
+  align-items: center;
+  gap: var(--espaco-16);
+}
+
+.placar-nome {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.placar-nome span:first-child {
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.placar-contagem {
+  font-size: 34px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.baloes {
+  display: grid;
+  grid-template-columns: repeat(var(--total), minmax(0, 40px));
+  gap: var(--espaco-4);
+  padding-bottom: 18px;
+  min-width: 0;
+}
+
+/* Balões pares um pouco abaixo dos ímpares, como um cacho. */
+.baloes .balao:nth-child(even) {
+  margin-top: 18px;
+  margin-bottom: -18px;
+}
+
+.placar-estado {
+  display: flex;
+  gap: var(--espaco-8);
+  justify-content: flex-end;
+  min-width: 96px;
+}
+
+.legenda {
+  display: flex;
+  gap: var(--espaco-16);
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--texto-suave);
+}
+
+.legenda span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-8);
+}
+
+.legenda .balao {
+  width: 14px;
+  font-size: 0;
+}
+
+.legenda .balao::after {
+  display: none;
+}
+
+/* ---- Tela inicial ---- */
+
+.chamada {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--espaco-24);
+}
+
+.cacho {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--espaco-8);
+}
+
+.cacho .balao {
+  width: 44px;
+  max-width: none;
+}
+
+.cacho .balao:nth-child(even) {
+  margin-bottom: 20px;
+}
+
+.opcoes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--espaco-16);
+}
+
+.opcao {
+  justify-content: space-between;
+}
+
+.opcao form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-12);
+}
+
+/* ---- Sala ---- */
+
+.convite-link {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-12);
+  padding: var(--espaco-4) var(--espaco-4) var(--espaco-4) var(--espaco-24);
+  min-height: var(--controle);
+  border: 2px solid var(--borda-forte);
+  border-radius: var(--raio-pilula);
+}
+
+.convite-link code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: all;
+}
+
+.jogadores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--espaco-16);
+}
+
+.jogador {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-16);
+  padding: var(--espaco-16);
+  border: 2px solid var(--borda);
+  border-radius: var(--raio-painel);
+}
+
+.jogador.vago {
+  border-style: dashed;
+  border-color: var(--borda-forte);
+}
+
+.jogador .balao {
+  width: 40px;
+  flex: none;
+}
+
+/* ---- Partida ---- */
+
+.arena {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+  gap: var(--espaco-24);
+  align-items: start;
+}
+
+.codigo-painel {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.codigo-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-12);
+  padding: var(--espaco-12) var(--espaco-24);
+  border-bottom: 1px solid var(--borda);
+}
+
+.codigo-painel .editor {
+  height: 60vh;
+  min-height: 320px;
+}
+
+/* Recorta a barra de rolagem nos cantos arredondados. */
+.enunciado {
+  clip-path: inset(0 round var(--raio-painel));
+}
+
+.enunciado,
+.historico {
+  scrollbar-color: var(--borda-forte) transparent;
+}
+
+.lateral {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-24);
+  min-width: 0;
+}
+
+.enunciado h3 {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.envio {
+  border-top: 1px solid var(--borda);
+  padding-top: var(--espaco-16);
+}
+
+.historico {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 132px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-8);
+}
+
+.historico li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--espaco-12);
+  font-size: 13px;
+}
+
+pre.saida {
+  margin: 0;
+  padding: var(--espaco-16);
+  border-radius: var(--raio-base);
+  border: 1px solid var(--borda);
+  background: var(--fundo);
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+/* ---- Veredito ---- */
+
+.veredito {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-8);
+  font-weight: 800;
+}
+
+.veredito.sucesso {
+  color: var(--sucesso);
+}
+
+.veredito.erro {
+  color: var(--erro);
+}
+
+.veredito.aviso {
+  color: var(--aviso);
+}
+
+/* ---- Tabela ---- */
+
+.tabela-moldura {
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-base);
+  overflow-x: auto;
+}
+
+table.tabela {
   border-collapse: collapse;
   width: 100%;
 }
 
-th,
-td {
+.tabela th,
+.tabela td {
   text-align: left;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border);
+  padding: var(--espaco-8) var(--espaco-12);
+  border-bottom: 1px solid var(--borda);
+  vertical-align: top;
 }
 
-pre,
-code {
-  font-family: ui-monospace, monospace;
+.tabela tr:last-child td {
+  border-bottom: none;
 }
 
-pre {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px;
-  margin: 0;
-  overflow-x: auto;
-  flex: 1;
+.tabela th {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--texto-suave);
+  background: var(--fundo);
 }
 
-.select {
-  user-select: all;
-  word-break: break-all;
+.tabela td {
+  font-variant-numeric: tabular-nums;
 }
 
-.text {
-  white-space: pre-wrap;
+.tabela td.codigo {
+  font-family: var(--fonte-codigo);
+  font-size: 14px;
+  white-space: pre;
 }
 
-.muted {
-  color: var(--muted);
-  margin: 0;
-}
+/* ---- Telas estreitas: as colunas empilham, os balões encolhem na mesma linha ---- */
 
-.error {
-  color: var(--error);
-  margin: 0;
-}
-
-.clock {
-  font-family: ui-monospace, monospace;
-  font-size: 1.6rem;
-  font-weight: bold;
-}
-
-.clock.urgent {
-  color: var(--error);
-}
-
-.arena {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  align-items: start;
-}
-
-@media (max-width: 900px) {
-  .arena {
+@media (max-width: 960px) {
+  .arena,
+  .opcoes {
     grid-template-columns: 1fr;
   }
 }
 
-.problem {
-  max-height: 80vh;
-  overflow-y: auto;
+/* Na tela larga, a partida cabe numa tela só: o enunciado rola por dentro e o envio fica à vista. */
+@media (min-width: 961px) {
+  .tela-partida {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tela-partida > main {
+    flex: 1;
+  }
+
+  /* A linha da grade tem a altura que sobra; o conteúdo não a empurra. */
+  .tela-partida .arena {
+    flex: 1 0 460px;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .tela-partida .codigo-painel .editor {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+
+  .tela-partida .lateral {
+    min-height: 0;
+  }
+
+  .tela-partida .enunciado {
+    flex: 1 1 0;
+    min-height: 120px;
+    overflow-y: auto;
+  }
 }
 
-.submission {
-  border-top: 1px solid var(--border);
-  padding-top: 8px;
+@media (max-width: 640px) {
+  .pagina {
+    padding: var(--espaco-16);
+  }
+
+  .barra-conteudo {
+    padding: var(--espaco-8) var(--espaco-16);
+    grid-template-columns: auto 1fr;
+  }
+
+  .barra-centro {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+  }
+
+  .barra-titulo {
+    display: none;
+  }
+
+  .barra-direita {
+    gap: var(--espaco-8);
+  }
+
+  /* Só o círculo: cheio conectado, vazado reconectando. O texto segue para leitores de tela. */
+  .barra-direita .conexao {
+    font-size: 0;
+    gap: 0;
+  }
+
+  .marca {
+    font-size: 19px;
+  }
+
+  .chamada,
+  .jogadores {
+    grid-template-columns: 1fr;
+  }
+
+  .cacho {
+    display: none;
+  }
+
+  .placar-jogador {
+    grid-template-columns: 1fr auto;
+  }
+
+  .baloes {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .titulo-grande {
+    font-size: 30px;
+  }
 }
 
-.live {
-  color: #3ecf8e;
+/* Sem relógio, a segunda linha da barra some nas telas estreitas. */
+@media (max-width: 640px) {
+  .barra-centro:empty {
+    display: none;
+  }
 }
