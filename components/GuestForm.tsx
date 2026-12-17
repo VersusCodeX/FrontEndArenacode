@@ -2,8 +2,16 @@
 
 import { useState } from "react";
 import { createGuest, type Session } from "@/lib/api";
+import { explicarErro } from "@/lib/text";
+import { Erro } from "./ui";
 
-export default function GuestForm({ onLogin }: { onLogin: (session: Session) => void }) {
+export default function GuestForm({
+  onLogin,
+  titulo = "Como você quer ser chamado?",
+}: {
+  onLogin: (session: Session) => void;
+  titulo?: string;
+}) {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -15,23 +23,32 @@ export default function GuestForm({ onLogin }: { onLogin: (session: Session) => 
     try {
       onLogin(await createGuest(name.trim()));
     } catch (e) {
-      setError((e as Error).message);
+      setError(explicarErro(e));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <form onSubmit={submit} className="card">
-      <h2>Entrar como convidado</h2>
-      <input
-        placeholder="Seu nome (opcional)"
-        value={name}
-        maxLength={80}
-        onChange={(e) => setName(e.target.value)}
-      />
-      <button disabled={busy}>Entrar</button>
-      {error && <p className="error">{error}</p>}
+    <form onSubmit={submit} className="painel">
+      <h2 className="titulo-medio">{titulo}</h2>
+      <p className="suave">Você entra como convidado, sem senha.</p>
+      <label className="campo">
+        Seu nome
+        <input
+          placeholder="Opcional"
+          value={name}
+          maxLength={80}
+          autoComplete="nickname"
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      <div className="linha">
+        <button className="botao" disabled={busy}>
+          Entrar
+        </button>
+      </div>
+      <Erro>{error}</Erro>
     </form>
   );
 }
