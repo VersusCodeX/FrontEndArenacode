@@ -150,4 +150,3 @@ export function explicarErro(erro: unknown, contexto?: "convite" | "sala"): stri
   }
   return (erro as Error).message ?? "Algo deu errado. Tente de novo.";
 }
-export const testeDoCi: number = "erro proposital";
