@@ -1,5 +1,7 @@
 # ArenaCode — frontend (MVP)
 
+[![Frontend CI](https://github.com/VersusCodeX/FrontEndArenacode/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/VersusCodeX/FrontEndArenacode/actions/workflows/frontend-ci.yml)
+
 Frontend em Next.js do [arenacode](https://github.com/VersusCodeX/arenacode): duelos de programação 1v1.
 
 ## Rodar localmente
